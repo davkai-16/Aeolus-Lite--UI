@@ -11,29 +11,31 @@ jobs:
       - name: 检出代码
         uses: actions/checkout@v4
 
-      - name: 选择 Xcode 版本（用 runner 默认最新版，避免旧 SDK 与 runtime 不匹配）
+      - name: 环境诊断
         run: |
-          echo "=== 可用 Xcode ==="
-          ls -d /Applications/Xcode*.app 2>/dev/null || true
-          echo "=== 当前默认 ==="
-          xcodebuild -version
+          echo "=== Xcode ===" >> "$GITHUB_STEP_SUMMARY"
+          xcodebuild -version >> "$GITHUB_STEP_SUMMARY" 2>&1
+          echo "=== 可用模拟器 runtime ===" >> "$GITHUB_STEP_SUMMARY"
+          xcrun simctl list devices available 2>&1 | head -20 >> "$GITHUB_STEP_SUMMARY"
 
       - name: 编译（iOS 模拟器目标，免签名）
         run: |
           set -o pipefail
-          mkdir -p /tmp/buildlog
           xcodebuild -project AeolusLite.xcodeproj \
             -target AeolusLite \
             -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
             -configuration Debug \
             build \
             CODE_SIGNING_ALLOWED=NO \
-            | tee /tmp/buildlog/build.log | tail -120
-          status=${PIPESTATUS[0]}
+            > /tmp/build.log 2>&1
+          status=$?
+          echo "=== 编译退出码: $status ===" >> "$GITHUB_STEP_SUMMARY"
           if [ "$status" -ne 0 ]; then
-            echo "❌ 编译失败（退出码 $status），错误行："
-            grep -E "error:" /tmp/buildlog/build.log | head -60 || true
+            echo "❌ 编译失败，错误行：" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            grep -E "error:|FAILED" /tmp/build.log | head -40 >> "$GITHUB_STEP_SUMMARY" || true
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -30 /tmp/build.log
             exit "$status"
           fi
-          echo "✅ 编译通过：无语法/API 错误"
+          echo "✅ 编译通过：无语法/API 错误" >> "$GITHUB_STEP_SUMMARY"
