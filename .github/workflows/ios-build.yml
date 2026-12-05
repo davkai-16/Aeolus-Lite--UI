@@ -11,33 +11,29 @@ jobs:
       - name: 检出代码
         uses: actions/checkout@v4
 
-      - name: 选择 Xcode 版本（列出可用版本后择优）
+      - name: 选择 Xcode 版本（用 runner 默认最新版，避免旧 SDK 与 runtime 不匹配）
         run: |
           echo "=== 可用 Xcode ==="
           ls -d /Applications/Xcode*.app 2>/dev/null || true
-          for app in /Applications/Xcode_16*.app /Applications/Xcode.app; do
-            if [ -d "$app" ]; then
-              sudo xcode-select -s "$app"
-              echo "已选择: $app"
-              break
-            fi
-          done
+          echo "=== 当前默认 ==="
           xcodebuild -version
 
       - name: 编译（iOS 模拟器目标，免签名）
         run: |
           set -o pipefail
+          mkdir -p /tmp/buildlog
           xcodebuild -project AeolusLite.xcodeproj \
             -target AeolusLite \
             -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
             -configuration Debug \
             build \
             CODE_SIGNING_ALLOWED=NO \
-            | tee /tmp/build.log | tail -80
+            | tee /tmp/buildlog/build.log | tail -120
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
             echo "❌ 编译失败（退出码 $status），错误行："
-            grep -E "error:" /tmp/build.log | head -40 || true
+            grep -E "error:" /tmp/buildlog/build.log | head -60 || true
             exit "$status"
           fi
           echo "✅ 编译通过：无语法/API 错误"
