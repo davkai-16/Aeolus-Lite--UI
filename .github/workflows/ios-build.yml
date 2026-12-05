@@ -12,8 +12,11 @@ jobs:
         uses: actions/checkout@v4
 
       - name: 编译（iOS 模拟器目标，免签名）
+        shell: bash
         run: |
-          set -o pipefail
+          # 关键：覆盖 GitHub Actions 默认的 bash -e，否则 xcodebuild 失败会立即退出，
+          # 导致下面的错误提取逻辑全部不执行，看不到任何编译错误行。
+          set +e
           xcodebuild -project AeolusLite.xcodeproj \
             -target AeolusLite \
             -sdk iphonesimulator \
@@ -22,12 +25,14 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             > /tmp/build.log 2>&1
           status=$?
+          echo "XCODEBUILD_EXIT=$status"
+          echo "===== 错误行（提取） ====="
+          grep -E "error:|FAILED|No simulator runtime|BUILD FAILED|\.swift:" /tmp/build.log | head -40 | while IFS= read -r line; do
+            echo "::error::$line"
+          done
+          echo "===== 编译日志尾部 ====="
+          tail -60 /tmp/build.log
           if [ "$status" -ne 0 ]; then
-            echo "BUILD_FAILED exit=$status"
-            while IFS= read -r line; do
-              echo "::error::$line"
-            done < <(grep -E "error:|FAILED|No simulator runtime" /tmp/build.log | head -30)
-            tail -40 /tmp/build.log
             exit "$status"
           fi
           echo "✅ 编译通过：无语法/API 错误"
