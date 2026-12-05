@@ -1,4 +1,4 @@
-name: iOS 编译验证
+name: iOS 编译验证与 IPA 打包
 
 on:
   push:
@@ -11,28 +11,44 @@ jobs:
       - name: 检出代码
         uses: actions/checkout@v4
 
-      - name: 编译（iOS 模拟器目标，免签名）
+      - name: 构建真机 App（免签名）
         shell: bash
         run: |
-          # 关键：覆盖 GitHub Actions 默认的 bash -e，否则 xcodebuild 失败会立即退出，
-          # 导致下面的错误提取逻辑全部不执行，看不到任何编译错误行。
           set +e
           xcodebuild -project AeolusLite.xcodeproj \
             -target AeolusLite \
-            -sdk iphonesimulator \
-            -configuration Debug \
+            -sdk iphoneos \
+            -configuration Release \
             build \
             CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
             > /tmp/build.log 2>&1
           status=$?
           echo "XCODEBUILD_EXIT=$status"
-          echo "===== 错误行（提取） ====="
-          grep -E "error:|FAILED|No simulator runtime|BUILD FAILED|\.swift:" /tmp/build.log | head -40 | while IFS= read -r line; do
+          echo "===== 错误行 ====="
+          grep -E "error:|FAILED|\.swift:" /tmp/build.log | head -40 | while IFS= read -r line; do
             echo "::error::$line"
           done
-          echo "===== 编译日志尾部 ====="
-          tail -60 /tmp/build.log
-          if [ "$status" -ne 0 ]; then
-            exit "$status"
-          fi
-          echo "✅ 编译通过：无语法/API 错误"
+          echo "===== 日志尾部 ====="
+          tail -40 /tmp/build.log
+          exit "$status"
+
+      - name: 打包 IPA
+        shell: bash
+        run: |
+          set -e
+          APP=$(find build -type d -name "AeolusLite.app" | head -1)
+          echo "找到 App: $APP"
+          if [ -z "$APP" ]; then echo "::error::未找到 AeolusLite.app"; exit 1; fi
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry AeolusLite.ipa Payload
+          ls -lh AeolusLite.ipa
+          echo "IPA_MD5=$(md5 -q AeolusLite.ipa)"
+
+      - name: 上传 IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: AeolusLite-IPA
+          path: AeolusLite.ipa
+          retention-days: 90
