@@ -33,7 +33,8 @@ enum APIError: LocalizedError {
 /// │   指令 parameters 为 ECDH+AES 密文，签名带密钥 → 短期保留 Mock。    │
 /// │ useMock=false 后走真实通道（需先补齐加密实现）。                    │
 /// └────────────────────────────────────────────────────────────────┘
-final class APIClient: @unchecked Sendable {
+@MainActor
+final class APIClient {
 
     static let shared = APIClient()
 
