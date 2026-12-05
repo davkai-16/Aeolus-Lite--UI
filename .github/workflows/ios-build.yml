@@ -11,13 +11,6 @@ jobs:
       - name: 检出代码
         uses: actions/checkout@v4
 
-      - name: 环境诊断
-        run: |
-          echo "=== Xcode ===" >> "$GITHUB_STEP_SUMMARY"
-          xcodebuild -version >> "$GITHUB_STEP_SUMMARY" 2>&1
-          echo "=== 可用模拟器 runtime ===" >> "$GITHUB_STEP_SUMMARY"
-          xcrun simctl list devices available 2>&1 | head -20 >> "$GITHUB_STEP_SUMMARY"
-
       - name: 编译（iOS 模拟器目标，免签名）
         run: |
           set -o pipefail
@@ -29,13 +22,12 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             > /tmp/build.log 2>&1
           status=$?
-          echo "=== 编译退出码: $status ===" >> "$GITHUB_STEP_SUMMARY"
           if [ "$status" -ne 0 ]; then
-            echo "❌ 编译失败，错误行：" >> "$GITHUB_STEP_SUMMARY"
-            echo '```' >> "$GITHUB_STEP_SUMMARY"
-            grep -E "error:|FAILED" /tmp/build.log | head -40 >> "$GITHUB_STEP_SUMMARY" || true
-            echo '```' >> "$GITHUB_STEP_SUMMARY"
-            tail -30 /tmp/build.log
+            echo "BUILD_FAILED exit=$status"
+            while IFS= read -r line; do
+              echo "::error::$line"
+            done < <(grep -E "error:|FAILED|No simulator runtime" /tmp/build.log | head -30)
+            tail -40 /tmp/build.log
             exit "$status"
           fi
-          echo "✅ 编译通过：无语法/API 错误" >> "$GITHUB_STEP_SUMMARY"
+          echo "✅ 编译通过：无语法/API 错误"
