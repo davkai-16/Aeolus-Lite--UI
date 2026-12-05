@@ -21,7 +21,7 @@ final class Car3DController: ObservableObject {
         self.yawNode = yaw
         self.pitchNode = pitch
         self.cameraNode = camera
-        pitchNode.eulerAngles.x = -0.30   // 初始轻微俯视
+        pitch.eulerAngles.x = -0.30   // 初始轻微俯视（用非可选参数，避免可选解包）
         startAutoRotate()
     }
 
@@ -207,7 +207,7 @@ enum CarSceneFactory {
         let cabinWidth: Float = 1.38
 
         // —— 车身主体：蓝色金属清漆 ——
-        let bodyGeo = SCNShape(path: bodyPath(), extrusionDepth: bodyWidth)
+        let bodyGeo = SCNShape(path: bodyPath(), extrusionDepth: CGFloat(bodyWidth))
         bodyGeo.chamferRadius = 0.12
         bodyGeo.materials = [carPaint()]
         let body = SCNNode(geometry: bodyGeo)
@@ -216,7 +216,7 @@ enum CarSceneFactory {
         car.addChildNode(body)
 
         // —— 座舱外壳（车身同色，形成 A/B/C 柱与车顶）——
-        let cabinGeo = SCNShape(path: greenhousePath(), extrusionDepth: cabinWidth)
+        let cabinGeo = SCNShape(path: greenhousePath(), extrusionDepth: CGFloat(cabinWidth))
         cabinGeo.chamferRadius = 0.05
         cabinGeo.materials = [carPaint()]
         let cabin = SCNNode(geometry: cabinGeo)
@@ -296,7 +296,7 @@ enum CarSceneFactory {
         geo.materials = [glassMaterial()]
         let node = SCNNode(geometry: geo)
         node.position = SCNVector3(Float((p1.x + p2.x) / 2), Float((p1.y + p2.y) / 2), 0)
-        node.eulerAngles.z = atan2(dy, dx)
+        node.eulerAngles.z = Float(atan2(dy, dx))
         node.name = "windshield"
         car.addChildNode(node)
     }
