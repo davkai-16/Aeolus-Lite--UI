@@ -1,0 +1,5 @@
+.ai-memory/
+.build/
+xcuserdata/
+.DS_Store
+*.xcuserstate
